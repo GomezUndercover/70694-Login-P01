@@ -1,24 +1,17 @@
 import tkinter as tk
 from tkinter import messagebox
-import hashlib
+from . import password_manager as pm
+import os
+from PIL import Image, ImageTk
 
 class LoginApp:
+    
     def __init__(self, root):
         self.root = root
         self.root.title("Sistema de Login")
-        self.root.geometry("400x300")
         self.root.configure(bg='#f0f0f0')
         
-        # Base de datos simulada (usuario: contraseña_hasheada)
-        self.users = {
-            'admin': 'pass-hash'
-        }
-        
         self.create_widgets()
-    
-    def hash_password(self, password):
-        """Hashea la contraseña usando SHA-256"""
-        return 'pass-hash'
     
     def create_widgets(self):
         # Frame principal
@@ -101,7 +94,7 @@ class LoginApp:
             bg="#4C65AF",
             fg='white',
             width=12,
-            command=self.signin
+            command=self.register
         )
         
         login_btn.pack(pady=5)
@@ -124,30 +117,66 @@ class LoginApp:
         
 
         
-    def signin(self):
-        return print("usuario registrado")
+    def register(self):
+        # ======== NUEVO CODIGO ======== #
+
+        # cargar usuarios existentes
+        pm.users = pm.load_users()
+        username = self.user_entry.get().strip()
+
+        if username in pm.users:
+            return messagebox.showerror("Error", "Usuario ya existe")
+        
+        # validar contraseña segura y mostrar mensaje de error con razon de no serlo
+        while True:
+            password = self.pass_entry.get().strip()
+            is_strong, msg = pm.is_password_strong(password)
+            if is_strong:
+                break
+            else:
+                return messagebox.showerror("Error", msg)
+        salt = os.urandom(16)
+        hashed_password = pm.hash_password(password, salt)
+
+        pm.users[username] = {
+            'password': hashed_password, 
+            'salt': salt.hex()
+        }
+
+        pm.save_users(pm.users)
+        self.clear_fields()
+        return messagebox.showinfo("Éxito", "Usuario registrado exitosamente!")
     
     def login(self):
         """Verifica las credenciales del usuario"""
+
+        # +++++++ NUEVO CODIGO +++++++ #
+
+        # cargar usuarios existentes
+        pm.users = pm.load_users()
+        
         username = self.user_entry.get().strip()
         password = self.pass_entry.get().strip()
         
-        if not username or not password:
-            messagebox.showerror("Error", "Por favor, complete todos los campos")
+        if username not in pm.users:
+            messagebox.showerror("Error", "Credenciales inválidas")
             return
         
-        # Verificar usuario y contraseña
-        # userJson = getUsersDB
-        if username in self.users:
-            hashed_password = self.hash_password(password)
-            if self.users[username] == hashed_password:
-                messagebox.showinfo("Éxito", f"¡Bienvenido, {username}!")
-                self.open_dashboard(username)
-            else:
-                messagebox.showerror("Error", "Contraseña incorrecta")
+        # recuperar datos de usuarios, obtener salt y hashed_password
+        user_data = pm.users[username]
+        stored_salt = bytes.fromhex(user_data['salt'])
+        stored_hashed_password = user_data['password']
+
+        # hashear la contraseña ingresada con el salt almacenado
+        entered_hashed_password = pm.hash_password(password, stored_salt)
+
+        # comparar hashed_password ingresada con la almacenada
+        if entered_hashed_password == stored_hashed_password:
+            messagebox.showinfo("Éxito", f"¡Bienvenido, {username}!")
+            self.open_dashboard(username)
         else:
-            messagebox.showerror("Error", "Usuario no encontrado")
-    
+            messagebox.showerror("Error", "Contraseña o usuario inválidos")
+
     def clear_fields(self):
         """Limpia los campos de entrada"""
         self.user_entry.delete(0, tk.END)
@@ -159,21 +188,29 @@ class LoginApp:
         # Cerrar ventana de login
         self.root.destroy()
         
+
         # Crear nueva ventana
         dashboard = tk.Tk()
         dashboard.title("Dashboard Principal")
-        dashboard.geometry("600x400")
-        dashboard.configure(bg='#ffffff')
-        
+
+        canvas1 = tk.Canvas(dashboard, width = 600, height = 400)
+        canvas1.pack(fill = "both", expand = True)
+   
+        try:
+            image = Image.open("bob.jpg")
+            image = image.resize((600, 500))
+            tk_image = ImageTk.PhotoImage(image)
+            canvas1.create_image(0, 0, image=tk_image, anchor="nw")
+        except tk.TclError:
+            print("Error: The image file 'bob.jpg' was not found.")
+
         # Bienvenida
         welcome_label = tk.Label(
             dashboard,
             text=f"Bienvenido al Sistema, {username}!",
             font=('Arial', 16, 'bold'),
-            bg='#ffffff',
             fg='#333333'
         )
-        welcome_label.pack(pady=50)
         
         # Botón de salir
         logout_btn = tk.Button(
@@ -184,8 +221,10 @@ class LoginApp:
             fg='white',
             command=dashboard.quit
         )
-        logout_btn.pack(pady=20)
-        
+
+        canvas1.create_window(300, 150, window=welcome_label)
+        canvas1.create_window(300, 220, window=logout_btn)
+
         dashboard.mainloop()
 
 def main():
@@ -199,7 +238,7 @@ def main():
     screen_height = root.winfo_screenheight()
     x = (screen_width - window_width) // 2
     y = (screen_height - window_height) // 2
-    
+    root.geometry(f'{window_width}x{window_height}+{x}+{y}')
     
     # Iniciar aplicación
     app = LoginApp(root)

@@ -1,0 +1,10 @@
+{
+    "Jose": {
+        "password": "43c97d0b73afcda621e61f105e8919a0950203ed0f2aed4fe612745ee67cc231",
+        "salt": "13937cf1f130cd55f0e7ebfebfd47672"
+    },
+    "dsa": {
+        "password": "485e03003290bc15b45f547fb480f3e91e3db6211a288509577ba82b61fb3edd",
+        "salt": "dc45fabd079e946f3c176d83277f8f0a"
+    }
+}
